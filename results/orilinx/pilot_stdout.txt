@@ -1,0 +1,7 @@
+[orilinx] $ .venv/bin/orilinx --fasta_path data/raw/human/human.fa --output_dir results/orilinx/pilot_human_chr21_1Mb --sequence_names 21:22900000-23900000 --output_csv --stride 1000 --num_workers 0 --batch_size 4 --no-progress --verbose
+
+[pilot] human 21:22900000-23900000 (1 Mb, N frac 0.0000)
+[pilot] wall-clock: 8441.9 s for 999 windows (8.450 s/window, device: cpu)
+[pilot] projected full run (30.39 Mb): 71.3 h
+[pilot] STOPPING. Review timing, then run: python src/run_orilinx.py full --confirm-scale
+exit=0

@@ -1,0 +1,13 @@
+$ .venv/bin/orilinx --fasta_path data/raw/human/human.fa --output_dir results/orilinx/pilot_human_chr21_1Mb --sequence_names 21:22900000-23900000 --output_csv --stride 1000 --num_workers 0 --batch_size 4 --no-progress --verbose
+
+[stdout]
+[orilinx] Resolved DNABERT path: .venv/lib/python3.11/site-packages/models/DNABERT-2-117M-Flash
+[orilinx] Model checkpoint: .venv/lib/python3.11/site-packages/models/model_epoch_6.pt
+[orilinx] Device: cpu
+[orilinx] Runtime settings: batch_size=4, num_workers=0, window=2000, stride=1000
+[orilinx] Progress bars: disabled
+Done.
+
+[stderr]
+~/.cache/huggingface/modules/transformers_modules/DNABERT_hyphen_2_hyphen_117M_hyphen_Flash/bert_layers.py:126: UserWarning: Unable to import Triton; defaulting MosaicBERT attention implementation to pytorch (this will reduce throughput when using this model).
+  warnings.warn(

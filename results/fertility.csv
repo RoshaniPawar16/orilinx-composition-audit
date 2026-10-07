@@ -1,0 +1,7 @@
+genome,species,n_windows,draws,rejected_n_gt_5pct,total_tokens,fertility_tokens_per_kb,fertility_sd_across_windows,fertility_p05,fertility_p95,mean_token_length_bp,vocab_tokens_used,vocab_special_tokens,vocab_coverage,unk_tokens,mean_gc
+human,Homo sapiens,1000,1165,165,387557,193.779,5.27456,184.5,202,5.16053,4088,5,0.998047,10,0.407368
+mouse,Mus musculus,1000,1053,53,391519,195.76,4.47179,188,202.5,5.10831,4058,5,0.990723,0,0.429179
+chicken,Gallus gallus,1000,1004,4,403249,201.625,5.59482,194,212,4.95971,4021,5,0.981689,100,0.527562
+yeast,Saccharomyces cerevisiae,1000,1000,0,402554,201.277,3.24057,196.5,207,4.96828,4016,5,0.980469,0,0.383517
+fly,Drosophila melanogaster,1000,1001,1,405070,202.535,4.35778,196,210.5,4.93742,4039,5,0.986084,0,0.417883
+arabidopsis,Arabidopsis thaliana,1000,1000,0,396839,198.419,4.05255,191.5,205,5.03983,4018,5,0.980957,0,0.360505

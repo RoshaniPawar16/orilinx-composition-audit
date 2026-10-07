@@ -1,0 +1,21 @@
+{
+  "tokenizer_repo": "zhihan1996/DNABERT-2-117M",
+  "revision": "7bce263b15377fc15361f52cfab88f8b586abda0",
+  "tokenizer_json_sha256": "5d178e8ce2ba55df97fff197f4b30f40133b95d7096be398c2df6b526c5d8cd3",
+  "orilinx_tokenizer_repo": "MBoemo/DNABERT-2-117M-Flash",
+  "orilinx_revision": "8be1414aab8283f09008c17651bc60beae65d77b",
+  "orilinx_tokenizer_json_sha256": "5d178e8ce2ba55df97fff197f4b30f40133b95d7096be398c2df6b526c5d8cd3",
+  "identical": true,
+  "vocab_size": 4096,
+  "special_token_ids": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "seed": 20261006,
+  "n_windows": 1000,
+  "window_bp": 2000,
+  "max_n_frac": 0.05
+}

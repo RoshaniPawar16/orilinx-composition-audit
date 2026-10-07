@@ -1,0 +1,16 @@
+# Genome files and other downloaded data are never committed
+data/raw/
+data/labels/
+*.fa
+*.fa.gz
+*.fai
+*.fasta
+*.tgz
+# ORILINX model weights (fetched into the venv by `orilinx fetch_models`)
+models/
+*.pt
+*.bin
+# environment
+.venv/
+__pycache__/
+.ipynb_checkpoints/

@@ -1,0 +1,53 @@
+{
+  "command": [
+    ".venv/bin/orilinx",
+    "--fasta_path",
+    "data/raw/human/human.fa",
+    "--output_dir",
+    "results/orilinx/pilot_human_chr21_1Mb",
+    "--sequence_names",
+    "21:22900000-23900000",
+    "--output_csv",
+    "--stride",
+    "1000",
+    "--num_workers",
+    "0",
+    "--batch_size",
+    "4",
+    "--no-progress",
+    "--verbose"
+  ],
+  "wall_clock_s": 8441.859786165995,
+  "n_windows_scored": 999,
+  "regions": [
+    {
+      "chrom": "21",
+      "start": 22900000,
+      "end": 23900000
+    }
+  ],
+  "orilinx": "1.0.1",
+  "torch": "2.6.0",
+  "transformers": "4.57.5",
+  "cuda": false,
+  "torch_threads": 4,
+  "platform": "macOS-26.3.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "cpu_count": 8,
+  "checkpoint_sha256": "5e68b61ff418af8388bdd4173b47e877c6568b2d33b3a14d6086dfe090e67665",
+  "dnabert_weights_sha256": "7ff39ec77a484dd01070a41bfd6e95cdd7247bec80fe357ab43a4be33687aeba",
+  "stride": 1000,
+  "num_workers": 0,
+  "batch_size": 4,
+  "region_n_frac": 0.0,
+  "s_per_window": 8.450310096262257,
+  "planned_full_bp": {
+    "human": 5000000,
+    "mouse": 5000000,
+    "chicken": 5000000,
+    "yeast": 5392573,
+    "fly": 5000000,
+    "arabidopsis": 5000000
+  },
+  "projected_full_wall_clock_h": 71.34074068702435
+}
