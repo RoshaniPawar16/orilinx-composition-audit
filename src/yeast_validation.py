@@ -17,8 +17,9 @@ Metrics: AUC-ROC, AUC-PR (average precision), and the confusion matrix at the
 Windows overlap (stride < window) so they are not independent; no CIs or p-values.
 
 Outputs: results/yeast_validation.json, results/yeast_window_labels.csv,
-         results/yeast_origins_R64.tsv
-Usage:   python src/yeast_validation.py
+         results/yeast_origins_R64.tsv, results/yeast_liftover_summary.json
+Usage:   python src/yeast_validation.py [--liftover-only]
+         (--liftover-only stops after the liftover; no ORILINX scores needed)
 """
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ import datetime as dt
 import io
 import json
 import re
+import sys
 import tarfile
 import urllib.request
 
@@ -141,8 +143,15 @@ def main() -> None:
     origins = liftover(ori, old, new)
     origins.to_csv(RESULTS / "yeast_origins_R64.tsv", sep="\t", index=False)
     conf = origins[origins.status == "Confirmed"]
+    summary = {s: {"total": int((origins.status == s).sum()),
+                   "lifted": int(((origins.status == s) & origins.lifted).sum())} for s in sorted(STATUSES)}
+    summary["confirmed_lifted_fraction"] = float(conf.lifted.mean())
+    json.dump(summary, open(RESULTS / "yeast_liftover_summary.json", "w"), indent=2)
+    print(f"[yeast] liftover: {json.dumps(summary)}")
     if conf.lifted.mean() < 0.95:
         raise PipelineError(f"Only {conf.lifted.sum()}/{len(conf)} Confirmed origins lifted to R64; refusing to evaluate")
+    if "--liftover-only" in sys.argv[1:]:
+        return
 
     run = json.load(open(require(ORILINX_OUT / "yeast" / "run.json", "ORILINX yeast run")))
     win = pd.concat([pd.read_csv(require(ORILINX_OUT / "yeast" / f"{r['chrom']}.csv", f"ORILINX CSV {r['chrom']}"),

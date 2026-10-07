@@ -1,0 +1,15 @@
+{
+  "Confirmed": {
+    "total": 410,
+    "lifted": 401
+  },
+  "Dubious": {
+    "total": 203,
+    "lifted": 194
+  },
+  "Likely": {
+    "total": 216,
+    "lifted": 208
+  },
+  "confirmed_lifted_fraction": 0.9780487804878049
+}

@@ -14,3 +14,5 @@ models/
 .venv/
 __pycache__/
 .ipynb_checkpoints/
+# local run logs (contain absolute paths)
+results/fetch_log.txt

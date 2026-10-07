@@ -1,0 +1,8 @@
+species	chrom	start	end	gc	n_frac	softmask_frac	abs_gc_diff_to_human	n_candidates	rule	human_target_gc
+human	21	20900000	25900000	0.355230	0.000000	0.520702	0.000000	418	lowest-N 5 Mb window on chr21	0.355230
+macaque	6	97300000	102300000	0.355236	0.000000	0.524700	0.000006	23533	closest GC to human among autosomal 5 Mb windows with <= 1% N and <= 80% soft-masked	0.355230
+mouse	14	88900000	93900000	0.361438	0.000000	0.523538	0.006208	22391	closest GC to human among autosomal 5 Mb windows with <= 1% N and <= 80% soft-masked	0.355230
+rat	2	64800000	69800000	0.361888	0.000000	0.594325	0.006659	24371	closest GC to human among autosomal 5 Mb windows with <= 1% N and <= 80% soft-masked	0.355230
+cow	1	30000000	35000000	0.363949	0.000000	0.559653	0.008720	23460	closest GC to human among autosomal 5 Mb windows with <= 1% N and <= 80% soft-masked	0.355230
+dog	34	29000000	34000000	0.355235	0.000000	0.415930	0.000005	19879	closest GC to human among autosomal 5 Mb windows with <= 1% N and <= 80% soft-masked	0.355230
+chicken	2	69500000	74500000	0.359922	0.000000	0.207544	0.004693	7921	closest GC to human among autosomal 5 Mb windows with <= 1% N and <= 80% soft-masked	0.355230

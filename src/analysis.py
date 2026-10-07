@@ -1,14 +1,17 @@
-"""Descriptive join of tokenizer fertility, ORILINX score distributions and yeast AUC.
+"""One table, two figures for the composition audit.
 
-n = 6 genomes. Deliberately no correlation coefficient, p-value, regression line or
-causal wording: the table and figure only place the numbers side by side.
+  results/summary_table.csv   per species: region, GC, windows, ORILINX score summary,
+                              ablation R^2 (both models, three feature sets),
+                              within-species and human-trained transfer Spearman rho
+  results/fig_ablation_r2.png        (a) held-out R^2 by feature set, per species
+  results/fig_transfer_vs_within.png (b) human-trained transfer rho vs within-species rho
 
-Outputs: results/analysis_summary.csv, results/analysis.png
-Usage:   python src/analysis.py
+Every statistic shown is computed within one species over its windows. n = 7 species:
+no correlation, p-value or fit line is computed or drawn across species.
+
+Usage: python src/analysis.py
 """
 from __future__ import annotations
-
-import json
 
 import matplotlib
 matplotlib.use("Agg")
@@ -16,98 +19,100 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from common import GENOMES, ORILINX_OUT, RESULTS, PipelineError, fail_loudly, require
+from common import MODEL_OUT, PANEL, PANEL_REGIONS, RESULTS, PipelineError, fail_loudly, require
+from composition_model import FEATURE_SETS, load_species
 
-THRESHOLD = 0.9
-INK, MUTED, MARK, GRID = "#1f1f1e", "#6b6a63", "#2a78d6", "#e6e5df"
+INK, MUTED, GRID = "#1f1f1e", "#6b6a63", "#e6e5df"
+SET_COLORS = {"gc": "#2a78d6", "gc_cpg_g4": "#eb6834", "full": "#1baf7a"}   # validated categorical slots 1-3
+SET_LABELS = {"gc": "GC only", "gc_cpg_g4": "GC + CpG o/e + G4", "full": "full (344 features)"}
+WITHIN_C, TRANSFER_C = "#2a78d6", "#eb6834"
+MODEL_LABELS = {"ridge": "Ridge", "lgbm": "LightGBM"}
 
 
-def orilinx_scores(gid: str) -> pd.DataFrame:
-    run = json.load(open(require(ORILINX_OUT / gid / "run.json", f"ORILINX run for {gid}")))
-    df = pd.concat([pd.read_csv(require(ORILINX_OUT / gid / f"{r['chrom']}.csv", f"{gid} CSV {r['chrom']}"),
-                                dtype={"chrom": str}) for r in run["regions"]], ignore_index=True)
-    if df.empty or df["prob"].isna().any():
-        raise PipelineError(f"ORILINX scores for {gid} empty or incomplete")
-    return df
+def style() -> None:
+    plt.rcParams.update({"font.size": 9, "axes.edgecolor": MUTED, "axes.labelcolor": INK,
+                         "xtick.color": MUTED, "ytick.color": MUTED, "axes.spines.top": False,
+                         "axes.spines.right": False})
 
 
 @fail_loudly
 def main() -> None:
-    fert = pd.read_csv(require(RESULTS / "fertility.csv", "fertility.csv")).set_index("genome")
-    yv = json.load(open(require(RESULTS / "yeast_validation.json", "yeast_validation.json")))
-    missing = set(GENOMES) - set(fert.index)
-    if missing:
-        raise PipelineError(f"fertility.csv missing genomes: {missing}")
+    reg = pd.read_csv(require(PANEL_REGIONS, "panel_regions.tsv"), sep="\t", dtype={"chrom": str})
+    abl = pd.read_csv(require(MODEL_OUT / "ablation.csv", "ablation.csv"))
+    tr = pd.read_csv(require(MODEL_OUT / "transfer.csv", "transfer.csv"))
+    imp = pd.read_csv(require(MODEL_OUT / "permutation_importance.csv", "permutation_importance.csv"))
+    species = list(PANEL)
+    expected = len(species) * 2 * len(FEATURE_SETS)
+    if len(abl) != expected:
+        raise PipelineError(f"ablation.csv has {len(abl)} rows, expected {expected}")
 
-    rows, scores = [], {}
-    for gid in GENOMES:
-        s = orilinx_scores(gid)
-        scores[gid] = s["prob"].to_numpy()
-        q = s["prob"].quantile([0.1, 0.25, 0.5, 0.75, 0.9])
-        rows.append({"genome": gid, "species": GENOMES[gid]["species"],
-                     "fertility_tokens_per_kb": fert.loc[gid, "fertility_tokens_per_kb"],
-                     "mean_token_length_bp": fert.loc[gid, "mean_token_length_bp"],
-                     "vocab_coverage": fert.loc[gid, "vocab_coverage"],
-                     "orilinx_windows": len(s),
-                     "prob_p10": q[0.1], "prob_p25": q[0.25], "prob_median": q[0.5],
-                     "prob_p75": q[0.75], "prob_p90": q[0.9], "prob_mean": s["prob"].mean(),
-                     "frac_windows_gt_0.9": (s["prob"] > THRESHOLD).mean(),
-                     "calls_gt_0.9_per_Mb": (s["prob"] > THRESHOLD).sum() / (len(s) / 1000),
-                     "yeast_auc_roc": yv["auc_roc"] if gid == "yeast" else np.nan,
-                     "yeast_auc_pr": yv["auc_pr_average_precision"] if gid == "yeast" else np.nan})
-    out = pd.DataFrame(rows)
-    out.to_csv(RESULTS / "analysis_summary.csv", index=False, float_format="%.6g")
-    plot(out, scores, yv)
+    rows = []
+    for sp in species:
+        r = reg[reg.species == sp].iloc[0]
+        d = load_species(sp)
+        row = {"species": sp, "region": f"{r.chrom}:{int(r.start)}-{int(r.end)}", "region_gc": r.gc,
+               "abs_gc_diff_to_human": r.abs_gc_diff_to_human, "windows": len(d),
+               "orilinx_prob_median": d.prob.median(), "orilinx_frac_gt_0.9": (d.prob > 0.9).mean()}
+        for m in ("ridge", "lgbm"):
+            for fs in FEATURE_SETS:
+                a = abl[(abl.species == sp) & (abl.model == m) & (abl.feature_set == fs)].iloc[0]
+                row[f"r2_{m}_{fs}"] = a.r2_pooled
+            row[f"rho_within_{m}_full"] = abl[(abl.species == sp) & (abl.model == m)
+                                              & (abl.feature_set == "full")].spearman_pooled.iloc[0]
+            t = tr[(tr.target == sp) & (tr.model == m)]
+            row[f"rho_transfer_{m}_full"] = t.transfer_spearman.iloc[0] if len(t) else np.nan
+        fam = (imp[(imp.species == sp) & (imp.kind == "family")].groupby("name").r2_drop_mean.mean())
+        row["top_family_lgbm_full"] = fam.idxmax()
+        row["top_family_r2_drop"] = fam.max()
+        rows.append(row)
+    table = pd.DataFrame(rows)
+    table.to_csv(RESULTS / "summary_table.csv", index=False, float_format="%.4f")
 
-
-def plot(out: pd.DataFrame, scores: dict, yv: dict) -> None:
-    plt.rcParams.update({"font.size": 9, "axes.edgecolor": MUTED, "axes.labelcolor": INK,
-                         "xtick.color": MUTED, "ytick.color": MUTED, "axes.spines.top": False,
-                         "axes.spines.right": False})
-    o = out.sort_values("fertility_tokens_per_kb").reset_index(drop=True)
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 4.6), constrained_layout=True,
-                                 gridspec_kw={"width_ratios": [1.4, 1]})
-
-    # (a) score distributions, genomes ordered by fertility
-    pos = np.arange(len(o))
-    bp = a1.boxplot([scores[g] for g in o.genome], positions=pos, widths=0.5, whis=(5, 95),
-                    showfliers=False, patch_artist=True, medianprops={"color": INK, "lw": 2})
-    for b in bp["boxes"]:
-        b.set(facecolor=MARK, alpha=0.35, edgecolor=MARK)
-    for k in ("whiskers", "caps"):
-        for l in bp[k]:
-            l.set(color=MARK)
-    a1.axhline(THRESHOLD, color=MUTED, lw=1, ls="--")
-    a1.text(len(o) - 0.5, THRESHOLD, " >0.9 call threshold", va="bottom", ha="right", color=MUTED, fontsize=8)
-    a1.set_xticks(pos, [f"{g}\n{f:.1f} tok/kb" for g, f in zip(o.genome, o.fertility_tokens_per_kb)], fontsize=8)
-    a1.set_ylabel("ORILINX probability per 2 kb window")
-    a1.set_ylim(0, 1)
-    a1.set_title("ORILINX scores on ~5 Mb per genome (box 25–75%, whiskers 5–95%), ordered by tokenizer fertility",
-                 loc="left", fontsize=9, color=INK)
-    a1.grid(axis="y", color=GRID, lw=0.6)
-    a1.set_axisbelow(True)
-
-    # (b) fertility vs share of windows called; labelled points, no fit
-    a2.scatter(o.fertility_tokens_per_kb, o["frac_windows_gt_0.9"], s=40, color=MARK, zorder=3,
-               edgecolor="white", linewidth=1.5)
-    for g, x, y in zip(o.genome, o.fertility_tokens_per_kb, o["frac_windows_gt_0.9"]):
-        a2.annotate(g, (x, y), xytext=(5, 4),
-                    textcoords="offset points", fontsize=8, color=INK)
-    a2.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1, decimals=0))
-    a2.set_xlabel("tokenizer fertility (tokens per kb)")
-    a2.set_ylabel("share of windows with probability > 0.9")
-    a2.set_title("Side by side, n = 6 (descriptive only)", loc="left", fontsize=9, color=INK)
-    a2.grid(color=GRID, lw=0.6)
-    a2.set_axisbelow(True)
-    yt = yv["at_threshold"]
-    a2.text(0.02, 0.98,
-            f"Yeast vs OriDB Confirmed origins\nAUC-ROC {yv['auc_roc']:.3f} · AUC-PR {yv['auc_pr_average_precision']:.3f}"
-            f" (prevalence {yv['prevalence']:.3f})\nat >0.9: precision "
-            f"{yt['precision'] if yt['precision'] is None else format(yt['precision'], '.3f')}, recall {yt['recall']:.3f}",
-            transform=a2.transAxes, va="top", fontsize=8, color=INK,
-            bbox={"facecolor": "white", "edgecolor": GRID, "boxstyle": "round,pad=0.4"})
-    fig.savefig(RESULTS / "analysis.png", dpi=180)
+    style()
+    # (a) ablation R^2
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), sharey=True, constrained_layout=True)
+    x = np.arange(len(species))
+    w = 0.26
+    for ax, m in zip(axes, ("ridge", "lgbm")):
+        for i, fs in enumerate(FEATURE_SETS):
+            v = [table.loc[table.species == sp, f"r2_{m}_{fs}"].item() for sp in species]
+            ax.bar(x + (i - 1) * w, v, width=w - 0.03, color=SET_COLORS[fs], label=SET_LABELS[fs], linewidth=0)
+        ax.axhline(0, color=MUTED, lw=0.8)
+        ax.set_xticks(x, species)
+        ax.set_title(MODEL_LABELS[m], loc="left", color=INK, fontweight="bold")
+        ax.grid(axis="y", color=GRID, lw=0.6)
+        ax.set_axisbelow(True)
+    axes[0].set_ylabel("held-out R² (ORILINX logit)")
+    axes[1].legend(frameon=False, loc="upper right", fontsize=8)
+    fig.suptitle("(a) ORILINX score predictable from composition: held-out R² by feature set "
+                 "(blocked splits, ≥100 kb gap; within-species)", x=0.01, ha="left", color=INK, fontsize=10)
+    fig.savefig(RESULTS / "fig_ablation_r2.png", dpi=180)
     plt.close(fig)
+
+    # (b) transfer vs within: dumbbell per species, no cross-species fit
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), sharex=True, constrained_layout=True)
+    y = np.arange(len(species))[::-1]
+    for ax, m in zip(axes, ("ridge", "lgbm")):
+        for yi, sp in zip(y, species):
+            wv = table.loc[table.species == sp, f"rho_within_{m}_full"].item()
+            tv = table.loc[table.species == sp, f"rho_transfer_{m}_full"].item()
+            if not np.isnan(tv):
+                ax.plot([tv, wv], [yi, yi], color=GRID, lw=3, zorder=1, solid_capstyle="round")
+                ax.scatter(tv, yi, s=55, color=TRANSFER_C, edgecolor="white", linewidth=1.5, zorder=3,
+                           label="human-trained transfer" if yi == y[1] else None)
+            ax.scatter(wv, yi, s=55, color=WITHIN_C, edgecolor="white", linewidth=1.5, zorder=3,
+                       label="within-species (blocked CV)" if yi == y[0] else None)
+        ax.set_yticks(y, [s if s != "human" else "human (source)" for s in species])
+        ax.set_title(MODEL_LABELS[m] + " · full feature set", loc="left", color=INK, fontweight="bold")
+        ax.set_xlabel("Spearman ρ, predicted vs ORILINX logit (per species)")
+        ax.grid(axis="x", color=GRID, lw=0.6)
+        ax.set_axisbelow(True)
+    axes[0].legend(frameon=False, loc="lower left", fontsize=8)
+    fig.suptitle("(b) Human-trained composition model applied to each species vs that species' own ceiling",
+                 x=0.01, ha="left", color=INK, fontsize=10)
+    fig.savefig(RESULTS / "fig_transfer_vs_within.png", dpi=180)
+    plt.close(fig)
+    print(table.to_string(index=False))
 
 
 if __name__ == "__main__":

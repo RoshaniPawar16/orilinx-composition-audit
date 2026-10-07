@@ -91,3 +91,86 @@ produced `results/orilinx/<genome>/`.
 
 The yeast label liftover was dry-run in isolation (no results written):
 401/410 Confirmed, 208/216 Likely and 194/203 Dubious OriDB origins lift uniquely to R64-1-1.
+
+## 2026-10-07T11:40:28 — `fetch_genomes.py` FAILED
+
+```
+Traceback (most recent call last):
+  File "~/Downloads/orilinx-audit/orilinx-composition-audit/src/common.py", line 148, in wrapper
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "~/Downloads/orilinx-audit/orilinx-composition-audit/src/fetch_genomes.py", line 250, in main
+    rows = fetch_panel() + fetch_legacy()
+           ^^^^^^^^^^^^^
+  File "~/Downloads/orilinx-audit/orilinx-composition-audit/src/fetch_genomes.py", line 185, in fetch_panel
+    asm = assembly_info(g["ensembl_name"])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Downloads/orilinx-audit/orilinx-composition-audit/src/fetch_genomes.py", line 73, in assembly_info
+    d = json.loads(_get(url))
+                   ^^^^^^^^^
+  File "~/Downloads/orilinx-audit/orilinx-composition-audit/src/fetch_genomes.py", line 39, in _get
+    with urllib.request.urlopen(url, timeout=timeout) as r:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/anaconda3/lib/python3.11/urllib/request.py", line 216, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/anaconda3/lib/python3.11/urllib/request.py", line 525, in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+  File "/opt/anaconda3/lib/python3.11/urllib/request.py", line 634, in http_response
+    response = self.parent.error(
+               ^^^^^^^^^^^^^^^^^^
+  File "/opt/anaconda3/lib/python3.11/urllib/request.py", line 563, in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/anaconda3/lib/python3.11/urllib/request.py", line 496, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "/opt/anaconda3/lib/python3.11/urllib/request.py", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 500: Internal Server Error
+```
+
+**Resolution (2026-10-07):** the failure above was an HTTP 500 from `rest.ensembl.org` on the
+macaque assembly lookup, the same request that had succeeded earlier that day. `_get` in
+`src/fetch_genomes.py` now retries transient errors (HTTP 5xx / network) up to 3 times with
+backoff, then raises as before. Downloaded files are always re-verified against Ensembl CHECKSUMS.
+
+## 2026-10-07 — Repoint to orilinx-composition-audit: decisions
+
+* **Rat region (user decision).** The GC-only rule selected rat chr8:700,000–5,700,000, which is
+  99.8% soft-masked (satellite DNA at the chromosome end; the human region is 52.1%). Region
+  selection now also requires <= 80% soft-masked (`PANEL_MAX_SOFTMASK`). Only rat changed:
+  -> chr2:64,800,000–69,800,000 (59.4% masked; |ΔGC| to human 0.67 pp, was 0.63 pp). Strict
+  repeat matching was not possible: no chicken 5 Mb window exceeds 35.7% masked.
+* **Undefined features (user decision).** Windows with no C or no G (pure G/T or G/A
+  satellites) have undefined CpG o/e. They are excluded from every feature set in modelling,
+  never imputed, and counted per species (`n_excluded_undefined` in `results/model/`).
+  After the rat change: 1 chicken window.
+* **Stride.** ORILINX is now run at `--stride 2000` (was 1000) so its windows coincide with the
+  non-overlapping composition windows.
+* **No CUDA here.** This Mac has no NVIDIA GPU. `src/run_orilinx.py` refuses to run without CUDA
+  (except with `--allow-cpu` for debugging). The CUDA pilot is pending a GPU host.
+
+## 2026-10-07T13:09:44 — `test_no_local_paths.py` FAILED
+
+```
+Traceback (most recent call last):
+  File "./src/common.py", line 158, in wrapper
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "./tests/test_no_local_paths.py", line 57, in main
+    for line in test_no_local_paths():
+                ^^^^^^^^^^^^^^^^^^^^^
+  File "./tests/test_no_local_paths.py", line 51, in test_no_local_paths
+    assert not hits, "local paths/usernames found:\n" + "\n".join(hits)
+AssertionError: local paths/usernames found:
+results/fetch_log.txt [raw]: …, 18,585,056 bp
+[fetch] wrote ~/Downloads/orilinx-audi…
+results/fetch_log.txt [raw]: …5,056 bp
+[fetch] wrote ~/Downloads/orilinx-audit/orili…
+```
+
+**Resolution (2026-10-07):** `results/fetch_log.txt` (git-ignored, never pushed) was written before
+`fetch_genomes.py` printed repo-relative paths. It was rewritten with `common.scrub_paths`, which
+is now applied to every log the pipeline writes (NOTES.md tracebacks, `orilinx.log`, run JSON).
