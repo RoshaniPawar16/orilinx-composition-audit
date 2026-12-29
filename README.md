@@ -164,11 +164,7 @@ loads, see `results/tokenizer_provenance.json`).
 With fertility spanning only 193.78–202.53 tokens/kb, the planned fertility-vs-ORILINX
 comparison was not run.
 
-## Limitations
-
-TODO — author to write
-
-## Caveats
+## Limitations and caveats
 
 * ORILINX was fine-tuned on **human** origins. The human region (chr21) may overlap its
   training data. That would affect human's within-species numbers, and human is also the
